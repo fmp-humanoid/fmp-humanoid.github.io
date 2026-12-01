@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>FMP · Live tennis</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='.9em' font-size='90' text-anchor='middle'>🎾</text></svg>">
+<meta name="description" content="The FMP tennis policy for the Unitree G1, simulated live in your browser with MuJoCo.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<script type="importmap">
+{ "imports": { "three": "../vendor/three-0.170.0/three.module.min.js", "three/addons/": "../vendor/three-0.170.0/addons/" } }
+</script>
+<style>
+  :root {
+    --ink: #1d1d1f; --ink2: #6e6e73; --blue: #0071e3; --glass: rgba(255, 255, 255, .72); --hair: rgba(0, 0, 0, .08);
+    --text: "Inter", "Helvetica Neue", Arial, sans-serif; --display: "Inter Tight", "Inter", "Helvetica Neue", Arial, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; background: #dfe7ef; color: var(--ink); font: 14px/1.4 var(--text);
+    -webkit-font-smoothing: antialiased; overflow: hidden; }
+  canvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; }
+  body.aiming canvas { cursor: crosshair; }
+  .glass { background: var(--glass); backdrop-filter: saturate(180%) blur(20px); -webkit-backdrop-filter: saturate(180%) blur(20px);
+    border: 1px solid var(--hair); border-radius: 18px; box-shadow: 0 6px 24px rgba(0, 0, 0, .08); }
+  header { position: fixed; top: 16px; left: 16px; padding: 12px 16px; max-width: min(380px, calc(100% - 32px)); }
+  header h1 { font: 600 17px/1.2 var(--display); margin: 0 0 2px; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--ink2); font-size: 13px; text-wrap: pretty; }
+  header a { color: var(--blue); text-decoration: none; }
+  .status { display: flex; gap: 8px; align-items: center; margin-top: 8px; flex-wrap: wrap; }
+  .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(0, 0, 0, .05);
+    font-size: 12px; font-weight: 500; white-space: nowrap; }
+  .chip::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: #8e8e93; }
+  .chip[data-s="1"]::before { background: var(--blue); }
+  .chip[data-s="2"]::before { background: #ff9f0a; }
+  #t2hit, #rate { color: var(--ink2); font-size: 12px; font-variant-numeric: tabular-nums; }
+  .stats { position: fixed; top: 16px; right: 16px; display: flex; gap: 18px; padding: 10px 16px; }
+  .stats div { text-align: center; }
+  .stats b { display: block; font: 600 20px/1.1 var(--display); font-variant-numeric: tabular-nums; }
+  .stats span { color: var(--ink2); font-size: 11px; }
+  .dock { position: fixed; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+    display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; align-items: center; padding: 8px;
+    width: max-content; max-width: calc(100% - 32px); }
+  .unit { display: flex; align-items: center; gap: 6px; }
+  .group { display: flex; gap: 2px; padding: 2px; border-radius: 12px; background: rgba(0, 0, 0, .05); }
+  .label { color: var(--ink2); font-size: 11px; padding: 0 4px 0 8px; white-space: nowrap; }
+  button { font: 500 13px/1 var(--text); color: var(--ink); background: transparent; border: 0; border-radius: 10px;
+    padding: 9px 12px; cursor: pointer; white-space: nowrap; }
+  button:hover { background: rgba(0, 0, 0, .06); }
+  button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .15); }
+  button.primary { background: var(--blue); color: #fff; }
+  button.primary:hover { background: #0077ed; }
+  .toast { position: fixed; left: 50%; bottom: calc(var(--dock-h, 60px) + 32px); transform: translate(-50%, 8px); opacity: 0; transition: .25s;
+    padding: 8px 14px; border-radius: 999px; background: rgba(29, 29, 31, .86); color: #fff; font-weight: 500; pointer-events: none; white-space: nowrap; }
+  .toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .toast.good { background: rgba(36, 138, 61, .92); }
+  #legend { position: fixed; left: 16px; bottom: calc(var(--dock-h, 60px) + 32px); padding: 10px 14px; font-size: 12px; color: var(--ink2); }
+  #legend div { display: flex; align-items: center; gap: 8px; margin: 3px 0; }
+  .sw { width: 14px; height: 14px; flex: none; border-radius: 50%; }
+  #loader { position: fixed; inset: 0; display: grid; place-items: center; background: #f5f5f7; transition: opacity .5s; z-index: 5; }
+  #loader.done { opacity: 0; pointer-events: none; }
+  #loader .box { width: min(340px, calc(100% - 48px)); text-align: center; }
+  #loader h2 { font: 600 24px/1.2 var(--display); margin: 0 0 6px; }
+  #loader p { color: var(--ink2); margin: 0 0 18px; }
+  .track { height: 4px; border-radius: 2px; background: #e8e8ed; overflow: hidden; }
+  #bar { height: 100%; width: 0; background: var(--blue); transition: width .2s; }
+  #loadLabel { margin-top: 10px; font-size: 12px; color: var(--ink2); }
+  #loader.error #loadLabel { color: #d70015; }
+  body.embed header p.long, body.embed #legend { display: none; }
+  @media (max-width: 760px) {
+    header { padding: 10px 12px; } header p.long { display: none; }
+    .stats { top: 86px; left: 16px; right: auto; gap: 12px; padding: 8px 12px; }
+    .stats b { font-size: 16px; }
+    #legend { display: none; }
+    .dock { gap: 4px 8px; padding: 6px; }
+    .label { font-size: 10px; padding: 0 2px 0 4px; }
+    button { font-size: 12px; padding: 7px 8px; }
+  }
+</style>
+</head>
+<body>
+<canvas id="c" aria-label="Simulated Unitree G1 robot with a racket on a tennis court"></canvas>
+
+<header class="glass">
+  <h1>FMP · Live tennis</h1>
+  <p class="long">One policy for forehand and backhand, simulated in your browser: MuJoCo at 200&nbsp;Hz, the policy at 50&nbsp;Hz. No reference motion and no prior at run time. The orange cross is where each return should land. With <b>Click to aim</b>, click a point in the box and the robot goes to hit the ball there. <a href="../" target="_top">About FMP</a></p>
+  <div class="status"><span class="chip" id="state" data-s="0">Ready</span><span id="t2hit"></span><span id="rate"></span></div>
+</header>
+
+<div class="stats glass" aria-live="polite">
+  <div><b id="sBalls">0</b><span>Balls</span></div>
+  <div><b id="sRet">0</b><span>Returned</span></div>
+  <div><b id="sIn">0</b><span>In court</span></div>
+  <div><b id="sOver">0</b><span>Within 1 m of target</span></div>
+</div>
+
+<div id="legend" class="glass">
+  <div><span class="sw" style="background:#d7f23c"></span>Ball</div>
+  <div><span class="sw" style="border:3px solid #0071e3"></span>Contact point predicted from the ball</div>
+  <div><span class="sw" style="background:#ff9f0a;border-radius:2px"></span>Where the return should land</div>
+  <div><span class="sw" style="border:3px solid #fff;background:#3d6fa8"></span>Where it will land</div>
+  <div><span class="sw" style="background:#ff2d55"></span>Your hit point (Click to aim)</div>
+</div>
+
+<div id="toast" class="toast" role="status"></div>
+
+<nav class="dock glass" aria-label="Demo controls">
+  <div class="unit">
+    <span class="label">One ball</span>
+  <div class="group">
+      <button data-one="forehand">Forehand</button>
+      <button data-one="backhand">Backhand</button>
+      <button id="aim" aria-pressed="false" title="Click a point in front of the robot; one ball is served through it">Click to aim</button>
+    </div>
+  </div>
+  <div class="unit">
+    <span class="label">Continuous feed</span>
+  <div class="group" id="feed">
+      <button data-feed="forehand" aria-pressed="false">Forehand</button>
+      <button data-feed="backhand" aria-pressed="false">Backhand</button>
+      <button data-feed="random" aria-pressed="true">Random</button>
+    </div>
+  </div>
+  <div class="unit">
+    <span class="label">Speed</span>
+  <div class="group" id="speed">
+      <button data-speed="1" aria-pressed="true">1×</button>
+      <button data-speed="0.5" aria-pressed="false">½×</button>
+      <button data-speed="0.25" aria-pressed="false">¼×</button>
+    </div>
+  </div>
+  <div class="unit">
+    <span class="label">View</span>
+  <div class="group" id="cam">
+      <button data-cam="broadcast" aria-pressed="true">Broadcast</button>
+      <button data-cam="side" aria-pressed="false">Side</button>
+      <button data-cam="behind" aria-pressed="false">Behind</button>
+      <button data-cam="wide" aria-pressed="false">Wide</button>
+    </div>
+  </div>
+  <div class="unit">
+    <button id="markers" aria-pressed="true" title="Show the commanded contact point and landing target">Markers</button>
+    <button id="reset">Reset</button>
+  </div>
+</nav>
+
+<div id="loader">
+  <div class="box">
+    <h2>Live tennis</h2>
+    <p>Downloading MuJoCo, the robot and the policy (about 20&nbsp;MB).</p>
+    <div class="track"><div id="bar"></div></div>
+    <div id="loadLabel">Starting…</div>
+  </div>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

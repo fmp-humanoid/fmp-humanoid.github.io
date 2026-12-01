@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="en" data-theme="light"><!-- always light: without data-theme the page follows the system's dark mode (site.css) -->
+<head>
+<meta charset="utf-8">
+<meta name="color-scheme" content="light">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>FMP: Flow-Matching Motion Prior for Humanoid Control</title>
+<meta name="description" content="A task reward states the outcome of a humanoid skill, not the motion that leads to it. FMP projects the robot's motion through a frozen flow-matching model of human motion and rewards the policy for tracking the corrected motion. One Unitree G1 policy plays forehand and backhand tennis.">
+<meta property="og:title" content="FMP: Flow-Matching Motion Prior for Humanoid Control">
+<meta property="og:description" content="A flow-matching motion prior built on a projection: the robot's own motion is corrected by a frozen, task-conditioned flow model, and the policy is rewarded for tracking the result. Locomotion, stylized walking, box carrying and tennis on the Unitree G1.">
+<meta property="og:image" content="https://fmp-humanoid.github.io/assets/img/teaser.jpg">
+<meta property="og:url" content="https://fmp-humanoid.github.io/">
+<meta property="og:type" content="website">
+<link rel="canonical" href="https://fmp-humanoid.github.io/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text x='50' y='.9em' font-size='90' text-anchor='middle'>🎾</text></svg>">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/css/site.css?v=e24dd7b">
+<script>document.documentElement.classList.add('js')</script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<nav class="nav" aria-label="FMP">
+  <div class="in">
+    <a class="brand" href="#top">FMP</a>
+    <div class="links">
+      <a href="#robot">Real robot</a>
+      <a href="#demo">Live demo</a>
+      <a href="#method">How it works</a>
+      <a href="#correction">Correction</a>
+      <a href="#priors">Comparison</a>
+      <a href="#conditioned">Conditioned priors</a>
+      <a href="#reuse">Reusable prior</a>
+      <a href="#tasks">Tasks</a>
+      <a href="#dataset">Datasets</a>
+      <a href="#cite">Citation</a>
+    </div>
+    <a class="btn sm" href="#demo">Try the demo</a>
+  </div>
+</nav>
+
+<main id="main">
+<!-- ============================================================ hero -->
+<section class="hero" id="top">
+  <div class="wrap">
+    <h1 class="rv">FMP</h1>
+    <p class="title rv">Flow-Matching Motion Prior for Humanoid Control</p>
+    <p class="authors rv">
+      <a href="https://jin-cheng.me/">Jin&nbsp;Cheng</a>,
+      <a href="https://fatemehzargar.com/">Fatemeh&nbsp;Zargarbashi</a>,
+      <a href="https://web.mit.edu/yijiangh/www/">Yijiang&nbsp;Huang</a>,
+      <a href="https://taerimyoon.me/">Taerim&nbsp;Yoon</a>,
+      <a href="https://crl.ethz.ch/people/coros/index.html">Stelian&nbsp;Coros</a>
+    </p>
+    <p class="affil rv"><a href="https://crl.ethz.ch/">Computational Robotics Lab</a>, <a href="https://ethz.ch/en.html">ETH Zurich</a></p>
+    <div class="btns rv">
+      <a class="btn" href="https://arxiv.org/abs/2611.38630">Paper</a>
+      <a class="btn" href="#dataset">Datasets</a>
+      <a class="btn" aria-disabled="true" title="The code is coming soon">Code <span class="soon">Coming soon</span></a>
+      <a class="btn ghost" href="https://youtu.be/5B14AXc9jaA">Video</a>
+      <a class="btn ghost" href="#demo">Live demo</a>
+    </div>
+  </div>
+  <div class="hero-media rv">
+    <figure>
+      <div class="vid"><video data-src="media/demo_tennis_studio.mp4" poster="media/demo_tennis_studio.jpg" muted loop playsinline aria-label="A simulated G1 on a white background returns ball after ball with forehand and backhand strokes, stepping to each ball and recovering between them."></video></div>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ highlights -->
+<section class="sec" id="highlights">
+  <div class="copy center head">
+    <h2 class="h2 rv">The reward states the outcome.<br>The prior guides the motion.</h2>
+    <p class="lede rv">An outcome reward does not determine the motion that leads to it. <b>FMP</b> corrects the robot's own motion with a frozen flow-matching model of human motion, and rewards the policy for tracking the result.</p>
+  </div>
+  <div class="wrap">
+    <div class="tiles">
+      <div class="tile rv" style="background:var(--band)"><div class="big">A correction, not a score.</div><p>An explicit reference from the robot's own motion. No clip to select or align.</p></div>
+      <div class="tile rv" style="background:var(--band)"><div class="big">Guidance that fits the task.</div><p>With a task-conditioned prior, one tennis policy learns both forehand and backhand.</p></div>
+      <div class="tile rv" style="background:var(--band)"><div class="big">Straight to the robot.</div><p>All tasks run on the Unitree G1 without fine-tuning, and without the prior.</p></div>
+    </div>
+  </div>
+  <!-- The narrated video (media/fmp_video.mp4, see README): fetched only when it is started. -->
+  <div class="wrap" id="video" style="margin-top:80px">
+    <figure class="film rv">
+      <video src="media/fmp_video.mp4" poster="assets/img/teaser.jpg" width="1920" height="1080" controls preload="none" playsinline aria-label="The FMP video, three minutes, narrated and subtitled: the problem, the method, results in simulation, and the policies on a real Unitree G1. The poster shows two exposures of the robot with a tennis racket, a forehand and a backhand, and the ball trajectories."></video>
+      <button class="film-play" type="button" aria-label="Play the video (3 minutes, with sound)"><svg width="26" height="30" viewBox="0 0 12 14" fill="currentColor" aria-hidden="true"><path d="M1.5 1v12l10-6z"/></svg><span>Watch the video · 3 min</span></button>
+    </figure>
+  </div>
+</section>
+
+<!-- ============================================================ real robot -->
+<section class="sec band" id="robot">
+  <div class="copy center head">
+    <p class="eyebrow rv">Real Unitree G1</p>
+    <h2 class="h2 rv">Trained in simulation.<br>Deployed without fine-tuning.</h2>
+    <p class="lede rv">Motion capture tracks the ball, the box and the robot.</p>
+  </div>
+  <div class="wrap">
+    <!-- Real-robot clips: cut from the camera originals by tools/encode_hw.sh (segments and crops are listed there). -->
+    <div class="hwgrid">
+      <figure class="wide rv"><div class="vid"><video data-src="media/hw/forehand.mp4" poster="media/hw/forehand.jpg" muted loop playsinline aria-label="The real G1 returning three balls with forehand strokes, filmed from three camera angles."></video><span class="tag">Forehand</span></div><p class="cap"><b>Forehand.</b> Three camera angles.</p></figure>
+      <figure class="wide rv"><div class="vid"><video data-src="media/hw/backhand.mp4" poster="media/hw/backhand.jpg" muted loop playsinline aria-label="The real G1 returning three balls with backhand strokes, filmed from three camera angles."></video><span class="tag">Backhand</span></div><p class="cap"><b>Backhand.</b> The same policy, the other side.</p></figure>
+      <figure class="wide rv"><div class="vid"><video data-src="media/hw/rally.mp4" poster="media/hw/rally.jpg" muted loop playsinline aria-label="The real G1 exchanging balls with a person, filmed from behind the player."></video><span class="tag">Rally</span></div><p class="cap"><b>Rally.</b> Exchanges with a person.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/hw/feeder.mp4" poster="media/hw/feeder.jpg" muted loop playsinline aria-label="The real G1 returning four balls in a row, alternating forehand and backhand."></video><span class="tag">Ball after ball</span></div><p class="cap"><b>Ball after ball.</b> Four in one take, alternating forehand and backhand.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/hw/box.mp4" poster="media/hw/box.jpg" muted loop playsinline aria-label="The real G1 crouching to a box, lifting it with both hands, carrying it and setting it down on the goal, in 2× slow motion."></video><span class="tag">Box carrying</span><span class="tag tag-end">2× slow motion</span></div><p class="cap"><b>Box carrying.</b> Lift, carry and set-down, at half speed.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/hw/styles.mp4" poster="media/hw/styles.jpg" muted loop playsinline aria-label="The real G1 walking in four different styles."></video><span class="tag">Stylized walking</span></div><p class="cap"><b>Stylized walking.</b> Four of the styles, all from one policy.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/hw/goal.mp4" poster="media/hw/goal.jpg" muted loop playsinline aria-label="The real G1 walking to a goal, standing there, and walking on to the next goal."></video><span class="tag">Goal reaching</span></div><p class="cap"><b>Goal reaching.</b> Walks to the goal and stops there.</p></figure>
+      <figure class="wide rv"><div class="vid"><video data-src="media/hw/steering.mp4" poster="media/hw/steering.jpg" muted loop playsinline aria-label="The real G1 crossing the room at a faster and at a slower commanded speed, seen from the side."></video><span class="tag">Steering</span></div><p class="cap"><b>Steering.</b> Follows the commanded travel direction, speed and facing.</p></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ live demo -->
+<section class="sec demo" id="demo">
+  <div class="copy center">
+    <p class="eyebrow rv" style="color:#a1a1a6">Live demo</p>
+    <h2 class="h2 rv">Feed it a ball.</h2>
+    <p class="lede rv" style="margin-top:18px">The <b>tennis policy</b>, simulated in your browser. Serve to either side, or click where it should hit.</p>
+  </div>
+  <div class="wrap">
+    <div class="demo-frame rv" id="demo-live">
+      <img class="poster" src="media/sim/demo_poster.jpg" alt="" loading="lazy">
+      <div class="start">
+        <div>
+          <button class="btn" type="button" data-start>Start the demo</button>
+          <p>Downloads about 20&nbsp;MB. Runs entirely in your browser. <a href="demo/" style="color:#2997ff">Open full screen</a></p>
+        </div>
+      </div>
+    </div>
+    <div class="demo-notes">
+      <div><b>What runs</b>The paper's tennis policy after its first training stage, which used exactly this simulation. One network for both strokes, acting at 50&nbsp;Hz.</div>
+      <div><b>The ball</b>Gravity, air drag and bounce as in training. A predictor turns its flight into the contact point and time the policy is commanded with.</div>
+      <div><b>What does not run</b>No reference motion and no motion prior: the prior only shapes the reward during training.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ method -->
+<section class="sec band" id="method">
+  <div class="copy center head">
+    <p class="eyebrow rv">How it works</p>
+    <h2 class="h2 rv">Project. Then track.</h2>
+    <p class="lede rv">As in <a href="https://arxiv.org/abs/2108.01073">SDEdit</a>, the policy's recent motion is partially noised, then integrated through a frozen flow model to a nearby motion. The policy is rewarded for tracking it.</p>
+  </div>
+  <div class="wrap">
+    <div class="method">
+      <img class="rv" src="assets/img/method.png" width="979" height="1079" alt="Diagram: the policy acts in the environment; a window of its motion is partially noised and integrated along the flow-matching model's velocity field, conditioned on the task, to a projected motion; the difference between the two gives the style reward, added to the task reward." loading="lazy">
+      <ol class="steps rv">
+        <li><b>A prior of short motion windows</b><p>A flow-matching model trained once on 0.2&nbsp;s windows of human motion, then frozen. It can be conditioned on the task.</p></li>
+        <li><b>Project the robot's own motion</b><p>At every step, the recent motion is noised to the projection time <span class="eq">τ<sub>s</sub></span> and integrated along the flow.</p></li>
+        <li><b>Reward tracking the correction</b><p>The projected window is the reference of a tracking reward, added to the task reward.</p></li>
+        <li><b>Deploy the policy alone</b><p>The prior does not run on the robot.</p></li>
+      </ol>
+    </div>
+  </div>
+  <div class="mid" style="margin-top:80px">
+    <figure class="vid rv">
+      <video data-src="media/sim/hero_tennis_trail.mp4" poster="media/sim/hero_tennis_trail.jpg" muted loop playsinline aria-label="A simulated G1 rallies, shown twice side by side: left, trails of the policy's own past poses; right, trails of the projected reference poses at the same instants, coloured."></video>
+      <span class="tag">Policy</span><span class="tag tag-r">FMP projection</span>
+    </figure>
+    <p class="cap rv"><b>The projection during a rally.</b> Left: the policy's poses around each contact. Right: the projected reference at the same instants.</p>
+  </div>
+  <div class="mid" style="margin-top:56px">
+    <figure class="vid rv">
+      <video data-src="media/sim/tennis_ghost.mp4" poster="media/sim/tennis_ghost.jpg" muted loop playsinline aria-label="The same rally at real time; a blue ghost shows the projected reference at every control step."></video>
+    </figure>
+    <p class="cap rv"><b>At every step.</b> The blue ghost is the projected reference.</p>
+  </div>
+</section>
+
+<!-- ============================================================ correction -->
+<section class="sec" id="correction">
+  <div class="copy center head">
+    <p class="eyebrow rv">Motion correction by projection</p>
+    <h2 class="h2 rv">Detail is corrected.<br>Structure is kept.</h2>
+    <p class="lede rv">Jittery, exaggerated and falling motion, projected through the frozen prior.</p>
+  </div>
+  <div class="mid">
+    <div class="tabbar rv"><div class="tabs" role="tablist" data-tabs="proj">
+      <button role="tab" aria-selected="true" data-key="noise" data-label="Tennis · jitter" data-cap="<b>Jittery motion.</b> The input, the noised window, then four integration steps.">Jitter</button>
+      <button role="tab" aria-selected="false" data-key="amplitude" data-label="Tennis · exaggeration ×3" data-cap="<b>Motion exaggerated by a factor of 3.</b> The projection produces a natural motion close to the input.">Exaggeration ×3</button>
+      <button role="tab" aria-selected="false" data-key="random" data-label="Tennis · falling" data-cap="<b>Falling motion</b>, as at the start of training.">Falling</button>
+      <button role="tab" aria-selected="false" data-key="boxnoise" data-label="Box carrying · jitter" data-cap="<b>Jittery motion</b> under the box-carrying prior.">Jitter, box carrying</button>
+    </div></div>
+    <figure class="rv" data-group="proj" data-srcnoise="media/sim/projection_tennis_noise.mp4" data-srcamplitude="media/sim/projection_tennis_amplitude.mp4" data-srcrandom="media/sim/projection_tennis_random.mp4" data-srcboxnoise="media/sim/projection_box_noise.mp4">
+      <div class="vid"><video data-steps="Input|n = 0 (noised)|n = 1|n = 2|n = 3|n = 4" data-step-s="1.5" data-src="media/sim/projection_tennis_noise.mp4" poster="media/sim/projection_tennis_noise.jpg" muted loop playsinline aria-label="A motion window and its projection through the frozen prior, step by step."></video><span class="tag">Tennis · jitter</span></div>
+      <p class="cap"><b>Jittery motion.</b> The input, the noised window, then four integration steps.</p>
+    </figure>
+  </div>
+  <div class="wrap" style="margin-top:72px">
+    <div class="tiles">
+      <div class="tile rv" style="background:var(--band)"><div class="big">Jitter is removed.</div><p>The projection removes it almost entirely.</p></div>
+      <div class="tile rv" style="background:var(--band)"><div class="big">Not forced onto the data.</div><p>Exaggerated and falling motion become a natural motion close to the input.</p></div>
+      <div class="tile rv" style="background:var(--band)"><div class="big">Close to the policy.</div><p>The reference stays near what the policy is doing.</p></div>
+    </div>
+  </div>
+  <div class="mid" style="margin-top:72px">
+    <p class="cap center rv"><b>One dial.</b> The projection time sets how strongly the prior guides the policy.</p>
+  </div>
+</section>
+
+<!-- ============================================================ prior comparison -->
+<section class="sec band" id="priors">
+  <div class="copy center head">
+    <p class="eyebrow rv">Comparison</p>
+    <h2 class="h2 rv">An explicit reference, without a clip.</h2>
+    <p class="lede rv">Motion tracking needs a clip, selected and aligned in time. <a href="https://arxiv.org/abs/2104.02180">AMP</a> and <a href="https://arxiv.org/abs/2512.03028">SMP</a> need none, but provide no explicit reference. <b>FMP</b> derives one from the robot's own motion.</p>
+  </div>
+  <div class="wrap">
+    <div class="pr4" data-priors>
+      <figure class="prc rv">
+        <svg data-diagram="track" viewBox="0 0 432 372" role="img" aria-label="Diagram: one clip is selected; a marker runs along it at the pace of the clock, and the reward is the gap between the robot's motion and that frame."></svg>
+        <figcaption><h3>Motion Tracking</h3><p class="full">e.g. <a href="https://arxiv.org/abs/1804.02717">DeepMimic</a></p><p class="desc">Rewards the gap to a time-aligned frame of a reference clip.</p><ul><li class="yes"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M5 12.6l4.6 4.6L19 7.6'/></svg></span><span class="sr">Yes: </span>Explicit reference</li><li class="no"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2'/></svg></span><span class="sr">No: </span>No clip to select and align</li></ul></figcaption>
+      </figure>
+      <figure class="prc rv">
+        <svg data-diagram="amp" viewBox="0 0 432 372" role="img" aria-label="Diagram: a discriminator separates the motion data from samples of the policy and moves as they move; the reward is its score."></svg>
+        <figcaption><h3>AMP</h3><p class="full"><a href="https://arxiv.org/abs/2104.02180">Adversarial Motion Prior</a></p><p class="desc">Rewards the score of a discriminator trained online.</p><ul><li class="no"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2'/></svg></span><span class="sr">No: </span>Explicit reference</li><li class="yes"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M5 12.6l4.6 4.6L19 7.6'/></svg></span><span class="sr">Yes: </span>No clip to select and align</li></ul></figcaption>
+      </figure>
+      <figure class="prc rv">
+        <svg data-diagram="smp" viewBox="0 0 432 372" role="img" aria-label="Diagram: the robot's motion is noised at three levels; the reward is the noise-prediction error of a frozen diffusion model at each, a score."></svg>
+        <figcaption><h3>SMP</h3><p class="full"><a href="https://arxiv.org/abs/2512.03028">Score-Matching Motion Prior</a></p><p class="desc">Rewards a small noise-prediction error of a frozen model.</p><ul><li class="no"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M6.8 6.8l10.4 10.4M17.2 6.8L6.8 17.2'/></svg></span><span class="sr">No: </span>Explicit reference</li><li class="yes"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M5 12.6l4.6 4.6L19 7.6'/></svg></span><span class="sr">Yes: </span>No clip to select and align</li></ul></figcaption>
+      </figure>
+      <figure class="prc rv ours">
+        <svg data-diagram="fmp" viewBox="0 0 432 372" role="img" aria-label="Diagram: the robot's motion is noised once and carried by four flow updates to one reference on the motion data; the reward is the gap to it. The reference moves with the robot and with the task condition."></svg>
+        <figcaption><h3>FMP (ours)</h3><p class="full"><a href="#method">Flow-Matching Motion Prior</a></p><p class="desc">Rewards the gap to a reference from a frozen flow model.</p><ul><li class="yes"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M5 12.6l4.6 4.6L19 7.6'/></svg></span><span class="sr">Yes: </span>Explicit reference</li><li class="yes"><span class="mark" aria-hidden="true"><svg viewBox='0 0 24 24'><path d='M5 12.6l4.6 4.6L19 7.6'/></svg></span><span class="sr">Yes: </span>No clip to select and align</li></ul></figcaption>
+      </figure>
+    </div>
+    <p class="cap center rv">Grey: the motion data, and lighter, its noised versions.</p>
+  </div>
+
+</section>
+
+<!-- ============================================================ conditioned priors -->
+<section class="sec" id="conditioned">
+  <div class="copy center head">
+    <p class="eyebrow rv">Task success and motion quality</p>
+    <h2 class="h2 rv">A prior that knows the task.</h2>
+    <p class="lede rv">Each task with the conditioned prior, an unconditional prior, and the task reward alone.</p>
+  </div>
+  <div class="wrap">
+    <div class="tabbar rv"><div class="tabs" role="tablist" data-tabs="cond">
+      <button role="tab" aria-selected="true" data-key="cond" data-label="Conditioned prior (FMP)">Conditioned</button>
+      <button role="tab" aria-selected="false" data-key="uncond" data-label="Unconditional prior">Unconditional</button>
+      <button role="tab" aria-selected="false" data-key="taskonly" data-label="Task reward only">Task only</button>
+    </div></div>
+    <div class="grid2">
+      <figure class="rv" data-group="cond" data-srccond="media/sim/tennis_cond.mp4" data-srcuncond="media/sim/tennis_uncond.mp4" data-srctaskonly="media/sim/tennis_taskonly.mp4">
+        <div class="vid"><video data-src="media/sim/tennis_cond.mp4" poster="media/sim/tennis_cond.jpg" muted loop playsinline aria-label="Tennis policy trained with the selected reward."></video><span class="tag ours">Conditioned prior (FMP)</span></div>
+        <p class="cap"><b>Tennis.</b> Only the conditioned prior prepares the stroke in time with the ball.</p>
+      </figure>
+      <figure class="rv" data-group="cond" data-srccond="media/sim/box_cond.mp4" data-srcuncond="media/sim/box_uncond.mp4" data-srctaskonly="media/sim/box_taskonly.mp4">
+        <div class="vid"><video data-src="media/sim/box_cond.mp4" poster="media/sim/box_cond.jpg" muted loop playsinline aria-label="Box-carrying policy trained with the selected reward."></video><span class="tag ours">Conditioned prior (FMP)</span></div>
+        <p class="cap"><b>Box carrying.</b> All three learn to carry; the conditioned prior places the box most often.</p>
+      </figure>
+    </div>
+  </div>
+  <div class="mid" style="margin-top:36px">
+    <p class="cap center rv">With the condition: 81% of the balls struck (under 10% without), 83% of the boxes placed (55% without).</p>
+  </div>
+</section>
+
+<!-- ============================================================ reusable prior: across tasks, across body parts -->
+<section class="sec band" id="reuse">
+  <div class="copy center head">
+    <p class="eyebrow rv">Reusable prior · across tasks</p>
+    <h2 class="h2 rv">One frozen prior.<br>Two tasks.</h2>
+    <p class="lede rv">One frozen FMP prior serves both goal reaching and steering. <a href="https://arxiv.org/abs/2104.02180">AMP</a> comes closer to the data, but its discriminator cannot be reused for the other task.</p>
+  </div>
+  <div class="wrap">
+    <div class="tabbar rv"><div class="tabs" role="tablist" data-tabs="cmp">
+      <button role="tab" aria-selected="true" data-key="fmp" data-label="FMP (ours)">FMP (ours)</button>
+      <button role="tab" aria-selected="false" data-key="smp" data-label="SMP">SMP</button>
+      <button role="tab" aria-selected="false" data-key="amp" data-label="AMP">AMP</button>
+      <button role="tab" aria-selected="false" data-key="ampfrozen" data-label="AMP, frozen discriminator">AMP, frozen</button>
+      <button role="tab" aria-selected="false" data-key="taskonly" data-label="Task reward only">Task only</button>
+    </div></div>
+    <div class="grid2">
+      <figure class="rv" data-group="cmp" data-srcfmp="media/sim/steering_fmp.mp4" data-srcsmp="media/sim/steering_smp.mp4" data-srcamp="media/sim/steering_amp.mp4" data-srcampfrozen="media/sim/steering_amp_frozen.mp4" data-srctaskonly="media/sim/steering_taskonly.mp4">
+        <div class="vid"><video data-src="media/sim/steering_fmp.mp4" poster="media/sim/steering_fmp.jpg" muted loop playsinline aria-label="Steering policy trained with the selected prior."></video><span class="tag ours">FMP (ours)</span></div>
+        <p class="cap"><b>Steering.</b> The same commands for all five.</p>
+      </figure>
+      <figure class="rv" data-group="cmp" data-srcfmp="media/sim/location_fmp.mp4" data-srcsmp="media/sim/location_smp.mp4" data-srcamp="media/sim/location_amp.mp4" data-srcampfrozen="media/sim/location_amp_frozen.mp4" data-srctaskonly="media/sim/location_taskonly.mp4">
+        <div class="vid"><video data-src="media/sim/location_fmp.mp4" poster="media/sim/location_fmp.jpg" muted loop playsinline aria-label="Goal-reaching policy trained with the selected prior."></video><span class="tag ours">FMP (ours)</span></div>
+        <p class="cap"><b>Goal reaching.</b> The same goal sequence for all five.</p>
+      </figure>
+    </div>
+  </div>
+  <div class="copy center head" id="partial" style="margin-top:110px">
+    <p class="eyebrow rv">Reusable prior · across body parts</p>
+    <h2 class="h2 rv">Style on part of the body.</h2>
+    <p class="lede rv">The same prior, reused across body parts without retraining. Only the coloured part takes the Star style.</p>
+  </div>
+  <div class="wrap">
+    <div class="grid3 row3">
+      <figure class="rv"><div class="vid"><video data-src="media/sim/partial_full_star.mp4" poster="media/sim/partial_full_star.jpg" muted loop playsinline aria-label="Style reward on the full body."></video><span class="tag">Full body</span></div></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/partial_lower_star.mp4" poster="media/sim/partial_lower_star.jpg" muted loop playsinline aria-label="Style reward on the lower body."></video><span class="tag">Lower body</span></div></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/partial_upper_star.mp4" poster="media/sim/partial_upper_star.jpg" muted loop playsinline aria-label="Style reward on the upper body."></video><span class="tag">Upper body</span></div></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ tasks -->
+<section class="sec" id="tasks">
+  <div class="copy center head">
+    <p class="eyebrow rv">Tasks in simulation</p>
+    <h2 class="h2 rv">Four kinds of tasks.<br>One way to reward style.</h2>
+    <p class="lede rv">Each trained with the same FMP style reward.</p>
+  </div>
+  <div class="wrap">
+    <div class="grid3">
+      <figure class="rv"><div class="vid"><video data-src="media/sim/tennis_fmp.mp4" poster="media/sim/tennis_fmp.jpg" muted loop playsinline aria-label="Simulated G1 returning balls with forehand and backhand strokes."></video><span class="tag">Tennis</span></div><p class="cap"><b>Tennis.</b> Forehand and backhand from one policy.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/box_fmp.mp4" poster="media/sim/box_fmp.jpg" muted loop playsinline aria-label="Simulated G1 walking to a box, lifting it, carrying it to a goal and setting it down."></video><span class="tag">Box carrying</span></div><p class="cap"><b>Box carrying.</b> Lift, carry and set down at the goal.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/style_fmp.mp4" poster="media/sim/style_fmp.jpg" muted loop playsinline aria-label="Simulated G1 walking to goals in changing styles."></video><span class="tag">Stylized walking</span></div><p class="cap"><b>Stylized walking.</b> One policy, 14 styles, switching on the way to the goal.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/steering_fmp.mp4" poster="media/sim/steering_fmp.jpg" muted loop playsinline aria-label="Simulated G1 following commanded travel and facing directions."></video><span class="tag">Steering</span></div><p class="cap"><b>Steering.</b> Red: commanded travel. Green: commanded facing.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/location_fmp.mp4" poster="media/sim/location_fmp.jpg" muted loop playsinline aria-label="Simulated G1 walking to a sequence of goal flags."></video><span class="tag">Goal reaching</span></div><p class="cap"><b>Goal reaching.</b> Walk to the red flag and stop there.</p></figure>
+      <figure class="rv"><div class="vid"><video data-src="media/sim/partial_upper_star.mp4" poster="media/sim/partial_upper_star.jpg" muted loop playsinline aria-label="Simulated G1 walking with a style reward on the upper body only."></video><span class="tag">Partial body</span></div><p class="cap"><b>Upper body only.</b> The same prior, with the reward restricted to the upper body.</p></figure>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ dataset -->
+<section class="sec band" id="dataset">
+  <div class="wrap">
+    <div class="ds">
+      <img class="rv" src="assets/img/fivehundredshots_gallery.jpg" alt="Eight tennis strokes of the FiveHundredShot-G1 dataset replayed on the G1 with a racket." loading="lazy">
+      <div class="rv">
+        <p class="eyebrow">Dataset</p>
+        <h2 class="h2">FiveHundredShot-G1</h2>
+        <p class="lede" style="margin-top:16px">The strokes behind the tennis prior: human forehands and backhands reconstructed from CalTennis videos and retargeted to the G1.</p>
+        <div class="facts">
+          <div><b>500</b><span>strokes, 285 forehands and 215 backhands</span></div>
+          <div><b>24 min</b><span>of motion at 50&nbsp;Hz</span></div>
+          <div><b>29</b><span>joints, with body poses and the ball-contact frame</span></div>
+          <div><b>CC BY-NC</b><span>4.0, with a MuJoCo viewer and the robot model</span></div>
+        </div>
+        <div class="btns" style="justify-content:flex-start">
+          <a class="btn" href="https://huggingface.co/datasets/catachiii/FiveHundredShot-G1">View on Hugging Face</a>
+        </div>
+      </div>
+    </div>
+    <div class="ds flip">
+      <img class="rv" src="assets/img/100style_g1_gallery.jpg" alt="Twelve locomotion styles of the OneHundredStyle-G1 dataset replayed on the G1, from Aeroplane and Zombie to Skip and Elated." loading="lazy">
+      <div class="rv">
+        <p class="eyebrow">Dataset</p>
+        <h2 class="h2">OneHundredStyle-G1</h2>
+        <p class="lede" style="margin-top:16px">The styles behind stylized walking: the <a href="https://www.ianxmason.com/100style/">100STYLE</a> motion-capture dataset retargeted to the G1. The paper uses the forward-walking takes.</p>
+        <div class="facts">
+          <div><b>100</b><span>locomotion styles in 810 clips, from Aeroplane to Zombie</span></div>
+          <div><b>19 h</b><span>of motion at 50&nbsp;Hz</span></div>
+          <div><b>29</b><span>joints, with velocities and body poses</span></div>
+          <div><b>CC BY</b><span>4.0, with a MuJoCo viewer and the robot model</span></div>
+        </div>
+        <div class="btns" style="justify-content:flex-start">
+          <a class="btn" href="https://huggingface.co/datasets/catachiii/OneHundredStyle-G1">View on Hugging Face</a>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ============================================================ citation -->
+<section class="sec" id="cite">
+  <div class="copy center">
+    <h2 class="h2 rv">Paper and citation</h2>
+    <p class="lede rv" style="margin-top:16px">The paper is on arXiv. Code is coming soon.</p>
+    <div class="btns rv" style="margin-top:24px">
+      <a class="btn" href="https://arxiv.org/abs/2611.38630">arXiv</a>
+      <a class="btn" href="https://huggingface.co/datasets/catachiii/FiveHundredShot-G1">FiveHundredShot-G1</a>
+      <a class="btn" href="https://huggingface.co/datasets/catachiii/OneHundredStyle-G1">OneHundredStyle-G1</a>
+    </div>
+    <div class="rv" style="position:relative">
+<pre class="bib" id="bibtex">@article{cheng2026fmp,
+  title   = {FMP: Flow-Matching Motion Prior for Humanoid Control},
+  author  = {Cheng, Jin and Zargarbashi, Fatemeh and Huang, Yijiang and Yoon, Taerim and Coros, Stelian},
+  journal = {arXiv preprint arXiv:2611.38630},
+  year    = {2026}
+}</pre>
+      <button class="btn sm ghost copybtn" type="button" data-copy="#bibtex">Copy</button>
+    </div>
+    <p class="lede rv" style="margin-top:40px">If you use the datasets, please cite them as well.</p>
+    <div class="rv" style="position:relative">
+<pre class="bib" id="bibtex-shots">@misc{cheng2026fivehundredshots,
+  title        = {FiveHundredShot-G1: 500 Tennis Strokes for the Unitree G1},
+  author       = {Cheng, Jin},
+  year         = {2026},
+  howpublished = {Hugging Face dataset},
+  url          = {https://huggingface.co/datasets/catachiii/FiveHundredShot-G1},
+  note         = {Computational Robotics Lab, ETH Zurich}
+}</pre>
+      <button class="btn sm ghost copybtn" type="button" data-copy="#bibtex-shots">Copy</button>
+    </div>
+    <div class="rv" style="position:relative">
+<pre class="bib" id="bibtex-styles">@misc{cheng2026style100g1,
+  title        = {OneHundredStyle-G1: 100 Locomotion Styles for the Unitree G1},
+  author       = {Cheng, Jin},
+  year         = {2026},
+  howpublished = {Hugging Face dataset},
+  url          = {https://huggingface.co/datasets/catachiii/OneHundredStyle-G1},
+  note         = {Computational Robotics Lab, ETH Zurich}
+}</pre>
+      <button class="btn sm ghost copybtn" type="button" data-copy="#bibtex-styles">Copy</button>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="in">
+    <a href="https://crl.ethz.ch/"><img src="assets/img/crl_eth.png" alt="Computational Robotics Lab, ETH Zurich" height="44"></a>
+    <span>© 2026 Computational Robotics Lab, ETH Zurich · Live demo: <a href="https://github.com/google-deepmind/mujoco">MuJoCo</a> (Apache-2.0) and <a href="https://threejs.org/">three.js</a> (MIT)</span>
+  </div>
+</footer>
+
+<script src="assets/js/site.js?v=e24dd7b" defer></script>
+<script src="assets/js/priors.js?v=e24dd7b" defer></script>
+</body>
+</html>

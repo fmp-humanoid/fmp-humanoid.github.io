@@ -1,0 +1,1 @@
+{"layers": [[525, 512], [512, 256], [256, 128], [128, 29]], "clip": [-10.0, 10.0], "activation": "elu", "source": "policy.onnx"}
